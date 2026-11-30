@@ -1,0 +1,11 @@
+node_modules/
+auth/
+.env
+.env.*
+!.env.example
+logs/
+*.log
+.DS_Store
+.idea/
+coverage/
+*.tsbuildinfo

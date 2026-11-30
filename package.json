@@ -1,0 +1,19 @@
+{
+  "name": "whatsapp-mcp",
+  "version": "0.1.0",
+  "description": "WhatsApp MCP server built on @whiskeysockets/baileys with QR pairing, exposing whatsapp_* tools to MCP clients.",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@whiskeysockets/baileys": "^6.7.24",
+    "qrcode": "^1.5.4",
+    "zod": "^4.6.7"
+  }
+}
