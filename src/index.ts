@@ -1,30 +1,37 @@
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { createWhatsAppBridge } from './whatsapp.js';
+import { createWhatsAppBridge, type WhatsAppBridge } from './whatsapp.js';
 import { registerWhatsAppTools } from './mcp.js';
 
-const PORT = Number(process.env.PORT || process.env.MCP_PORT || 8080);
-const HOST = process.env.HOST || '127.0.0.1';
+const PORT = Number(process.env.PORT ?? process.env.MCP_PORT ?? 8080);
+const HOST = process.env.HOST ?? '127.0.0.1';
 const SERVER_NAME = 'whatsapp-mcp';
 const SERVER_VERSION = '0.1.0';
 
-const sessions = new Map();
+interface McpSession {
+  sid: string | undefined;
+  server: McpServer;
+  transport: StreamableHTTPServerTransport;
+}
 
-async function createMcpSession(bridge) {
+const sessions = new Map<string, McpSession>();
+
+async function createMcpSession(bridge: WhatsAppBridge): Promise<McpSession> {
   const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION });
   registerWhatsAppTools(server, bridge);
-  const entry = { sid: undefined };
+  const entry = {} as McpSession;
+  entry.sid = undefined;
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: () => randomUUID(),
     enableJsonResponse: true,
-    onsessioninitialized: (sessionId) => {
+    onsessioninitialized: (sessionId: string) => {
       entry.sid = sessionId;
       sessions.set(sessionId, entry);
     },
-    onsessionclosed: (sessionId) => {
+    onsessionclosed: (sessionId: string) => {
       sessions.delete(sessionId);
     },
   });
@@ -37,8 +44,14 @@ async function createMcpSession(bridge) {
   return entry;
 }
 
-async function handleMcpHttp(bridge, req, res) {
-  const sessionId = req.headers['mcp-session-id'];
+function sessionIdOf(req: IncomingMessage): string | undefined {
+  const header = req.headers['mcp-session-id'];
+  if (Array.isArray(header)) return header[0];
+  return header;
+}
+
+async function handleMcpHttp(bridge: WhatsAppBridge, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const sessionId = sessionIdOf(req);
   const entry = sessionId ? sessions.get(sessionId) : undefined;
   try {
     if (!entry) {
@@ -54,8 +67,8 @@ async function handleMcpHttp(bridge, req, res) {
   }
 }
 
-async function main() {
-  const bridge = await createWhatsAppBridge(process.env.AUTH_DIR || './auth');
+async function main(): Promise<void> {
+  const bridge = await createWhatsAppBridge(process.env.AUTH_DIR ?? './auth');
 
   const stdioServer = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION });
   registerWhatsAppTools(stdioServer, bridge);
@@ -64,7 +77,7 @@ async function main() {
   await stdioServer.connect(stdioTransport);
 
   const http = createServer((req, res) => {
-    let pathname;
+    let pathname: string;
     try {
       pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
     } catch {
@@ -74,7 +87,7 @@ async function main() {
       res.writeHead(404).end('Not Found');
       return;
     }
-    handleMcpHttp(bridge, req, res).catch((err) => {
+    handleMcpHttp(bridge, req, res).catch((err: unknown) => {
       console.error('[whatsapp-mcp:http] error handling request', err);
       if (!res.headersSent) res.writeHead(500).end(String(err));
       else res.end();
@@ -82,24 +95,24 @@ async function main() {
   });
 
   try {
-    await new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       http.listen(PORT, HOST, resolve);
       http.once('error', reject);
     });
     console.error(`[whatsapp-mcp] MCP server ready (stdio + streamable http on http://${HOST}:${PORT}/mcp)`);
   } catch (err) {
-    console.error(`[whatsapp-mcp] streamable http listener not started: ${err?.message ?? err}`);
+    console.error(`[whatsapp-mcp] streamable http listener not started: ${err instanceof Error ? err.message : String(err)}`);
   }
 
   console.error(`[whatsapp-mcp] WhatsApp bridge starting with auth folder ${bridge.authFolder}`);
 }
 
-main().catch((err) => {
+main().catch((err: unknown) => {
   console.error('[whatsapp-mcp] fatal error', err);
   process.exit(1);
 });
 
-for (const signal of ['SIGINT', 'SIGTERM']) {
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     console.error(`[whatsapp-mcp] received ${signal}, shutting down`);
     process.exit(0);

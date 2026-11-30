@@ -11,8 +11,9 @@ A standalone WhatsApp MCP server built on Node, `@whiskeysockets/baileys`, and t
 
 ```sh
 cd /home/jemo/projects/whatsapp-mcp
-bun install            # or: npm install
-bun run start          # or: npm start / node src/index.js
+bun install
+bun run build
+bun run start          # or: npm run build && npm start / node dist/index.js
 ```
 
 Configuration (all optional):
@@ -46,7 +47,7 @@ stdio (Claude Desktop, Cursor, etc.):
   "mcpServers": {
     "whatsapp": {
       "command": "node",
-      "args": ["/home/jemo/projects/whatsapp-mcp/src/index.js"]
+      "args": ["/home/jemo/projects/whatsapp-mcp/dist/index.js"]
     }
   }
 }
@@ -84,9 +85,10 @@ Read tools use an in-memory cache populated by Baileys history sync and live eve
 ```
 package.json      scripts and dependencies
 README.md         this file
-src/index.js      entry point: stdio + Streamable HTTP transports
-src/mcp.js        MCP tool registration
-src/whatsapp.js   Baileys bridge, auth state, caches, QR rendering
+src/index.ts      entry point: stdio + Streamable HTTP transports
+src/mcp.ts         MCP tool registration
+src/whatsapp.ts    Baileys bridge, auth state, caches, QR rendering
+dist/             compiled output from `bun run build` (gitignored)
 auth/             created at runtime; session data (gitignored)
 ```
 

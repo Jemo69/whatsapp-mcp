@@ -1,9 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import type { WhatsAppBridge } from './whatsapp.js';
 
 const LIMIT = z.number().int().min(1).max(100).default(25);
 
-export function registerWhatsAppTools(server, bridge) {
+export function registerWhatsAppTools(server: McpServer, bridge: WhatsAppBridge): void {
   server.registerTool(
     'whatsapp_status',
     {
@@ -12,10 +13,18 @@ export function registerWhatsAppTools(server, bridge) {
     },
     async () => {
       const status = bridge.getStatus();
-      const content = [{ type: 'text', text: JSON.stringify(status) }];
       const qrPng = status.qrAvailable ? bridge.getQrPng() : undefined;
-      if (qrPng) content.push({ type: 'image', data: qrPng, mimeType: 'image/png' });
-      return { content };
+      if (qrPng) {
+        return {
+          content: [
+            { type: 'text' as const, text: JSON.stringify(status) },
+            { type: 'image' as const, data: qrPng, mimeType: 'image/png' },
+          ],
+        };
+      }
+      return {
+        content: [{ type: 'text' as const, text: JSON.stringify(status) }],
+      };
     },
   );
 
@@ -26,7 +35,7 @@ export function registerWhatsAppTools(server, bridge) {
       inputSchema: { limit: LIMIT },
     },
     async (args) => ({
-      content: [{ type: 'text', text: JSON.stringify(bridge.listChats({ limit: args.limit })) }],
+      content: [{ type: 'text' as const, text: JSON.stringify(bridge.listChats({ limit: args.limit })) }],
     }),
   );
 
@@ -37,7 +46,7 @@ export function registerWhatsAppTools(server, bridge) {
       inputSchema: { jid: z.string().min(1), limit: LIMIT },
     },
     async (args) => ({
-      content: [{ type: 'text', text: JSON.stringify(bridge.getMessages({ jid: args.jid, limit: args.limit })) }],
+      content: [{ type: 'text' as const, text: JSON.stringify(bridge.getMessages({ jid: args.jid, limit: args.limit })) }],
     }),
   );
 
@@ -48,7 +57,7 @@ export function registerWhatsAppTools(server, bridge) {
       inputSchema: { q: z.string().min(1) },
     },
     async (args) => ({
-      content: [{ type: 'text', text: JSON.stringify(bridge.searchContacts({ q: args.q })) }],
+      content: [{ type: 'text' as const, text: JSON.stringify(bridge.searchContacts({ q: args.q })) }],
     }),
   );
 
@@ -59,7 +68,9 @@ export function registerWhatsAppTools(server, bridge) {
       inputSchema: { to: z.string().min(1), text: z.string().min(1) },
     },
     async (args) => ({
-      content: [{ type: 'text', text: JSON.stringify(bridge.sendMessage({ to: args.to, text: args.text })) }],
+      content: [
+        { type: 'text' as const, text: JSON.stringify(await bridge.sendMessage({ to: args.to, text: args.text })) },
+      ],
     }),
   );
 }
